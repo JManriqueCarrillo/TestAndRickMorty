@@ -2,12 +2,20 @@ package com.jmanrique.testandrickmorty.ui.screens.list
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jmanrique.testandrickmorty.domain.model.CharacterFilters
 import com.jmanrique.testandrickmorty.domain.usecase.GetCharactersUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 @HiltViewModel
@@ -18,27 +26,78 @@ class CharacterListViewModel @Inject constructor(
     private val _state = MutableStateFlow(CharacterListState())
     val state = _state.asStateFlow()
 
+    private val loadMutex = Mutex()
+    private val _searchFlow = MutableStateFlow("")
+
     init {
-        getCharacters()
+        observeSearch()
+        loadCharacters(reset = true)
     }
 
-    fun getCharacters() {
+    @OptIn(FlowPreview::class)
+    private fun observeSearch() {
+        _searchFlow
+            .debounce(500L)
+            .distinctUntilChanged()
+            .onEach { query ->
+                _state.update { it.copy(filters = it.filters.copy(name = query)) }
+                loadCharacters(reset = true)
+            }
+            .launchIn(viewModelScope)
+    }
+
+    fun onSearchQueryChange(query: String) {
+        _searchFlow.value = query
+        _state.update { it.copy(filters = it.filters.copy(name = query)) }
+    }
+
+    fun onToggleFilterSheet(isOpen: Boolean) {
+        _state.update { it.copy(isFilterSheetOpen = isOpen) }
+    }
+
+    fun onFilterChange(filters: CharacterFilters) {
+        _state.update { it.copy(filters = filters) }
+        loadCharacters(reset = true)
+    }
+
+    fun loadCharacters(reset: Boolean = false) {
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, error = null) }
-            
-            getCharactersUseCase()
-                .onSuccess { characters ->
-                    _state.update { it.copy(
-                        isLoading = false,
-                        characters = characters
-                    ) }
+            loadMutex.withLock {
+                if (!reset && (_state.value.isLoading || _state.value.endReached)) return@withLock
+
+                val currentPage = if (reset) 1 else _state.value.page
+
+                if (reset) {
+                    _state.update { it.copy(isLoading = true, error = null, characters = emptyList(), page = 1, endReached = false) }
+                } else {
+                    _state.update { it.copy(isPaginationLoading = true, error = null) }
                 }
-                .onFailure { error ->
-                    _state.update { it.copy(
-                        isLoading = false,
-                        error = error.message ?: "An unexpected error occurred"
-                    ) }
-                }
+                
+                getCharactersUseCase(
+                    page = currentPage,
+                    filters = _state.value.filters
+                )
+                    .onSuccess { characters ->
+                        _state.update { it.copy(
+                            isLoading = false,
+                            isPaginationLoading = false,
+                            characters = if (reset) characters else it.characters + characters,
+                            page = if (reset) 2 else it.page + 1,
+                            endReached = characters.isEmpty()
+                        ) }
+                    }
+                    .onFailure { error ->
+                        _state.update { it.copy(
+                            isLoading = false,
+                            isPaginationLoading = false,
+                            error = error.message ?: "An unexpected error occurred"
+                        ) }
+                    }
+            }
         }
+    }
+
+    fun loadNextPage() {
+        loadCharacters(reset = false)
     }
 }

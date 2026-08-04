@@ -1,6 +1,7 @@
 package com.jmanrique.testandrickmorty.di
 
 import com.jmanrique.testandrickmorty.data.remote.RickMortyApi
+import com.jmanrique.testandrickmorty.data.remote.interceptor.RetryInterceptor
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -27,9 +28,19 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(loggingInterceptor: HttpLoggingInterceptor): OkHttpClient {
+    fun provideRetryInterceptor(): RetryInterceptor {
+        return RetryInterceptor()
+    }
+
+    @Provides
+    @Singleton
+    fun provideOkHttpClient(
+        loggingInterceptor: HttpLoggingInterceptor,
+        retryInterceptor: RetryInterceptor
+    ): OkHttpClient {
         return OkHttpClient.Builder()
             .addInterceptor(loggingInterceptor)
+            .addInterceptor(retryInterceptor)
             .build()
     }
 

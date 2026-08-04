@@ -3,27 +3,41 @@ package com.jmanrique.testandrickmorty.ui.screens.list
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SearchBar
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.jmanrique.testandrickmorty.ui.screens.list.components.CharacterItem
+import com.jmanrique.testandrickmorty.ui.screens.list.components.CharacterItemShimmer
+import com.jmanrique.testandrickmorty.ui.screens.list.components.FilterBottomSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,12 +46,60 @@ fun CharacterListScreen(
     onCharacterClick: (Int) -> Unit
 ) {
     val state by viewModel.state.collectAsState()
+    val listState = rememberLazyListState()
+    val filterSheetState = rememberModalBottomSheetState()
+
+    val shouldLoadNextPage by remember {
+        derivedStateOf {
+            val lastVisibleItemIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            val totalItemsCount = listState.layoutInfo.totalItemsCount
+            lastVisibleItemIndex >= totalItemsCount - 3 && totalItemsCount > 0
+        }
+    }
+
+    LaunchedEffect(shouldLoadNextPage) {
+        if (shouldLoadNextPage && !state.endReached && !state.isPaginationLoading && !state.isLoading) {
+            viewModel.loadNextPage()
+        }
+    }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Rick & Morty Characters") }
-            )
+            SearchBar(
+                query = state.filters.name,
+                onQueryChange = viewModel::onSearchQueryChange,
+                onSearch = { },
+                active = false,
+                onActiveChange = { },
+                placeholder = { Text("Search characters...") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (state.filters.name.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
+                                Icon(
+                                    imageVector = Icons.Default.Clear,
+                                    contentDescription = "Clear search"
+                                )
+                            }
+                        }
+                        IconButton(onClick = { viewModel.onToggleFilterSheet(true) }) {
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = "Filters",
+                                tint = if (state.filters.status != null || state.filters.gender != null) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) { }
         }
     ) { paddingValues ->
         Box(
@@ -46,39 +108,74 @@ fun CharacterListScreen(
                 .padding(paddingValues)
         ) {
             when {
-                state.isLoading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center)
-                    )
+                state.isLoading && state.characters.isEmpty() -> {
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        items(6) {
+                            CharacterItemShimmer()
+                        }
+                    }
                 }
-                state.error != null -> {
+                state.error != null && state.characters.isEmpty() -> {
                     ErrorView(
                         message = state.error ?: "Unknown error",
-                        onRetry = { viewModel.getCharacters() },
+                        onRetry = { viewModel.loadCharacters(reset = true) },
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
-                state.characters.isEmpty() -> {
+                state.characters.isEmpty() && !state.isLoading -> {
                     Text(
-                        text = "No characters found",
-                        modifier = Modifier.align(Alignment.Center)
+                        text = "No characters found matching your criteria",
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(32.dp)
                     )
                 }
                 else -> {
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 16.dp)
                     ) {
-                        items(state.characters) { character ->
+                        items(
+                            items = state.characters,
+                            key = { it.id }
+                        ) { character ->
                             CharacterItem(
                                 character = character,
                                 onClick = { onCharacterClick(character.id) }
                             )
                         }
+
+                        if (state.isPaginationLoading) {
+                            item {
+                                CharacterItemShimmer()
+                            }
+                        }
+                        
+                        if (state.error != null && state.characters.isNotEmpty()) {
+                            item {
+                                ErrorView(
+                                    message = state.error ?: "Error loading more",
+                                    onRetry = { viewModel.loadNextPage() },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+
+    if (state.isFilterSheetOpen) {
+        FilterBottomSheet(
+            filters = state.filters,
+            onFilterChange = viewModel::onFilterChange,
+            onDismiss = { viewModel.onToggleFilterSheet(false) },
+            sheetState = filterSheetState
+        )
     }
 }
 
