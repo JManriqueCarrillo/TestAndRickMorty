@@ -1,15 +1,19 @@
 package com.jmanrique.testandrickmorty.di
 
+import android.content.Context
 import com.jmanrique.testandrickmorty.data.remote.RickMortyApi
 import com.jmanrique.testandrickmorty.data.remote.interceptor.RetryInterceptor
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import okhttp3.Cache
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.io.File
 import javax.inject.Singleton
 
 @Module
@@ -36,11 +40,16 @@ object NetworkModule {
     @Singleton
     fun provideOkHttpClient(
         loggingInterceptor: HttpLoggingInterceptor,
-        retryInterceptor: RetryInterceptor
+        retryInterceptor: RetryInterceptor,
+        @ApplicationContext context: Context
     ): OkHttpClient {
+        val cacheSize = 10L * 1024 * 1024
+        val cache = Cache(File(context.cacheDir, "http_cache"), cacheSize)
+
         return OkHttpClient.Builder()
             .addInterceptor(loggingInterceptor)
             .addInterceptor(retryInterceptor)
+            .cache(cache)
             .build()
     }
 

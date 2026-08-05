@@ -25,7 +25,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.jmanrique.testandrickmorty.domain.model.Character
 
 @Composable
@@ -51,7 +53,10 @@ fun CharacterItem(
             verticalAlignment = Alignment.CenterVertically
         ) {
             AsyncImage(
-                model = character.imageUrl,
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(character.imageUrl)
+                    .crossfade(true)
+                    .build(),
                 contentDescription = character.name,
                 modifier = Modifier
                     .size(80.dp)
