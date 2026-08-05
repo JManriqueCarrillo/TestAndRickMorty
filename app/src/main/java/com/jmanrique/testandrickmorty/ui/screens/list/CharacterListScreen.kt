@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.jmanrique.testandrickmorty.core.architecture.UiState
+import com.jmanrique.testandrickmorty.domain.model.CharacterFilters
 import com.jmanrique.testandrickmorty.ui.screens.list.components.CharacterItem
 import com.jmanrique.testandrickmorty.ui.screens.list.components.CharacterItemShimmer
 import com.jmanrique.testandrickmorty.ui.screens.list.components.FilterBottomSheet
@@ -45,9 +48,14 @@ fun CharacterListScreen(
     viewModel: CharacterListViewModel,
     onCharacterClick: (Int) -> Unit
 ) {
-    val state by viewModel.state.collectAsState()
+    val uiState by viewModel.state.collectAsState()
     val listState = rememberLazyListState()
     val filterSheetState = rememberModalBottomSheetState()
+
+    val currentFilters = when (val s = uiState) {
+        is UiState.Success -> s.data.filterUi.filters
+        else -> CharacterFilters()
+    }
 
     val shouldLoadNextPage by remember {
         derivedStateOf {
@@ -58,15 +66,18 @@ fun CharacterListScreen(
     }
 
     LaunchedEffect(shouldLoadNextPage) {
-        if (shouldLoadNextPage && !state.pagination.endReached && state.loading == LoadingState.Idle) {
-            viewModel.loadNextPage()
+        val state = uiState
+        if (state is UiState.Success) {
+            if (shouldLoadNextPage && !state.data.pagination.endReached && !state.data.isPaginating) {
+                viewModel.loadNextPage()
+            }
         }
     }
 
     Scaffold(
         topBar = {
             SearchBar(
-                query = state.filterUi.filters.name,
+                query = currentFilters.name,
                 onQueryChange = viewModel::onSearchQueryChange,
                 onSearch = { },
                 active = false,
@@ -75,7 +86,7 @@ fun CharacterListScreen(
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (state.filterUi.filters.name.isNotEmpty()) {
+                        if (currentFilters.name.isNotEmpty()) {
                             IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
                                 Icon(
                                     imageVector = Icons.Default.Clear,
@@ -87,7 +98,7 @@ fun CharacterListScreen(
                             Icon(
                                 imageVector = Icons.Default.Settings,
                                 contentDescription = "Filters",
-                                tint = if (state.filterUi.filters.status != null || state.filterUi.filters.gender != null) {
+                                tint = if (currentFilters.status != null || currentFilters.gender != null) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -107,75 +118,85 @@ fun CharacterListScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            when {
-                state.loading == LoadingState.Initial && state.characters.isEmpty() -> {
+            when (val state = uiState) {
+                is UiState.Loading -> {
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
                         items(6) {
                             CharacterItemShimmer()
                         }
                     }
                 }
-                state.error != null && state.characters.isEmpty() -> {
+                is UiState.Error -> {
                     ErrorView(
-                        message = state.error ?: "Unknown error",
+                        message = state.message,
                         onRetry = { viewModel.loadCharacters(reset = true) },
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
-                state.characters.isEmpty() && state.loading == LoadingState.Idle -> {
-                    Text(
-                        text = "No characters found matching your criteria",
-                        style = MaterialTheme.typography.bodyLarge,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(32.dp)
-                    )
-                }
-                else -> {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 16.dp)
-                    ) {
-                        items(
-                            items = state.characters,
-                            key = { it.id }
-                        ) { character ->
-                            CharacterItem(
-                                character = character,
-                                onClick = { onCharacterClick(character.id) }
-                            )
-                        }
-
-                        if (state.loading == LoadingState.Pagination) {
-                            item {
-                                CharacterItemShimmer()
-                            }
-                        }
-                        
-                        if (state.error != null && state.characters.isNotEmpty()) {
-                            item {
-                                ErrorView(
-                                    message = state.error ?: "Error loading more",
-                                    onRetry = { viewModel.loadNextPage() },
-                                    modifier = Modifier.fillMaxWidth()
+                is UiState.Success -> {
+                    val data = state.data
+                    if (data.characters.isEmpty() && !data.isPaginating) {
+                        Text(
+                            text = "No characters found matching your criteria",
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(32.dp)
+                        )
+                    } else {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 16.dp)
+                        ) {
+                            items(
+                                items = data.characters,
+                                key = { it.id }
+                            ) { character ->
+                                CharacterItem(
+                                    character = character,
+                                    onClick = { onCharacterClick(character.id) }
                                 )
+                            }
+
+                            if (data.isPaginating) {
+                                item {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        CircularProgressIndicator()
+                                    }
+                                }
+                            }
+
+                            if (data.paginationError != null) {
+                                item {
+                                    ErrorView(
+                                        message = data.paginationError,
+                                        onRetry = { viewModel.loadNextPage() },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
                             }
                         }
                     }
+
+                    if (data.filterUi.isSheetOpen) {
+                        FilterBottomSheet(
+                            filters = data.filterUi.filters,
+                            onFilterChange = viewModel::onFilterChange,
+                            onDismiss = { viewModel.onToggleFilterSheet(false) },
+                            sheetState = filterSheetState
+                        )
+                    }
                 }
+                UiState.Idle -> { /* Do nothing */ }
             }
         }
-    }
-
-    if (state.filterUi.isSheetOpen) {
-        FilterBottomSheet(
-            filters = state.filterUi.filters,
-            onFilterChange = viewModel::onFilterChange,
-            onDismiss = { viewModel.onToggleFilterSheet(false) },
-            sheetState = filterSheetState
-        )
     }
 }
 

@@ -5,9 +5,9 @@ import com.jmanrique.testandrickmorty.core.architecture.Failure
 import retrofit2.HttpException
 import java.io.IOException
 
+@Suppress("UNCHECKED_CAST")
 abstract class BaseRepository {
-
-    protected suspend fun <T> safeApiCall(
+    protected suspend inline fun <reified T> safeApiCall(
         call: suspend () -> T
     ): Either<Failure, T> {
         return try {
@@ -16,7 +16,6 @@ abstract class BaseRepository {
             if (e.code() == 404) {
                 // Return empty list if 404 for lists, or handle as failure
                 // In this project, 404 for characters usually means "no results"
-                @Suppress("UNCHECKED_CAST")
                 if (emptyList<Any>() is T) {
                     Either.Right(emptyList<Any>() as T)
                 } else {

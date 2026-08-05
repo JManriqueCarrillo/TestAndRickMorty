@@ -5,17 +5,11 @@ import com.jmanrique.testandrickmorty.domain.model.CharacterFilters
 
 data class CharacterListState(
     val characters: List<Character> = emptyList(),
-    val error: String? = null,
-    val loading: LoadingState = LoadingState.Idle,
     val pagination: PaginationState = PaginationState(),
-    val filterUi: FilterUiState = FilterUiState()
+    val filterUi: FilterUiState = FilterUiState(),
+    val isPaginating: Boolean = false,
+    val paginationError: String? = null
 )
-
-enum class LoadingState {
-    Idle,
-    Initial,
-    Pagination
-}
 
 data class PaginationState(
     val page: Int = 1,

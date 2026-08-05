@@ -1,4 +1,4 @@
-package com.jmanrique.testandrickmorty.data.mapper
+package com.jmanrique.testandrickmorty.mapper
 
 import com.jmanrique.testandrickmorty.data.remote.dto.CharacterDto
 import com.jmanrique.testandrickmorty.domain.model.Character

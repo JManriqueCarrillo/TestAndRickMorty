@@ -12,10 +12,11 @@ abstract class BaseViewModel : ViewModel() {
     protected fun <ResultType> executeUseCase(
         targetStateFlow: MutableStateFlow<UiState<ResultType>>,
         useCaseCall: suspend () -> Either<Failure, ResultType>,
+        loadingState: UiState<ResultType>? = UiState.Loading,
         onSuccess: ((data: ResultType) -> Unit)? = null,
         onError: ((failure: Failure) -> Unit)? = null
     ) {
-        targetStateFlow.value = UiState.Loading
+        loadingState?.let { targetStateFlow.value = it }
         viewModelScope.launch {
             try {
                 val result = useCaseCall()
@@ -46,6 +47,13 @@ abstract class BaseViewModel : ViewModel() {
                 onError?.invoke(Failure.GenericError(errorMsg, e))
                 Log.e("BaseViewModel", "Unexpected error during UseCase execution", e)
             }
+        }
+    }
+
+    protected fun <T> MutableStateFlow<UiState<T>>.updateSuccess(update: (T) -> T) {
+        val currentState = value
+        if (currentState is UiState.Success) {
+            value = UiState.Success(update(currentState.data))
         }
     }
 }
