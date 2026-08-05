@@ -22,8 +22,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBar
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -37,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.jmanrique.testandrickmorty.core.architecture.UiState
+import com.jmanrique.testandrickmorty.domain.model.Character
 import com.jmanrique.testandrickmorty.domain.model.CharacterFilters
 import com.jmanrique.testandrickmorty.ui.screens.list.components.CharacterItem
 import com.jmanrique.testandrickmorty.ui.screens.list.components.CharacterItemShimmer
@@ -50,8 +53,9 @@ fun CharacterListScreen(
 ) {
     val uiState by viewModel.state.collectAsState()
     val listState = rememberLazyListState()
+    val favoriteListState = rememberLazyListState()
     val filterSheetState = rememberModalBottomSheetState()
-
+    
     val currentFilters = when (val s = uiState) {
         is UiState.Success -> s.data.filterUi.filters
         else -> CharacterFilters()
@@ -67,7 +71,7 @@ fun CharacterListScreen(
 
     LaunchedEffect(shouldLoadNextPage) {
         val state = uiState
-        if (state is UiState.Success) {
+        if (state is UiState.Success && state.data.selectedTab == ListTab.All) {
             if (shouldLoadNextPage && !state.data.pagination.endReached && !state.data.isPaginating) {
                 viewModel.loadNextPage()
             }
@@ -76,41 +80,61 @@ fun CharacterListScreen(
 
     Scaffold(
         topBar = {
-            SearchBar(
-                query = currentFilters.name,
-                onQueryChange = viewModel::onSearchQueryChange,
-                onSearch = { },
-                active = false,
-                onActiveChange = { },
-                placeholder = { Text("Search characters...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (currentFilters.name.isNotEmpty()) {
-                            IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
+            Column {
+                SearchBar(
+                    query = currentFilters.name,
+                    onQueryChange = viewModel::onSearchQueryChange,
+                    onSearch = { },
+                    active = false,
+                    onActiveChange = { },
+                    placeholder = { Text("Search characters...") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (currentFilters.name.isNotEmpty()) {
+                                IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Clear,
+                                        contentDescription = "Clear search"
+                                    )
+                                }
+                            }
+                            IconButton(onClick = { viewModel.onToggleFilterSheet(true) }) {
                                 Icon(
-                                    imageVector = Icons.Default.Clear,
-                                    contentDescription = "Clear search"
+                                    imageVector = Icons.Default.Settings,
+                                    contentDescription = "Filters",
+                                    tint = if (currentFilters.status != null || currentFilters.gender != null) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
                                 )
                             }
                         }
-                        IconButton(onClick = { viewModel.onToggleFilterSheet(true) }) {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = "Filters",
-                                tint = if (currentFilters.status != null || currentFilters.gender != null) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) { }
+
+                if (uiState is UiState.Success) {
+                    val data = (uiState as UiState.Success<CharacterListState>).data
+                    PrimaryTabRow(
+                        selectedTabIndex = data.selectedTab.ordinal,
+                        modifier = Modifier.fillMaxWidth(),
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.primary
+                    ) {
+                        ListTab.entries.forEach { tab ->
+                            Tab(
+                                selected = data.selectedTab == tab,
+                                onClick = { viewModel.onTabSelected(tab) },
+                                text = { Text(tab.name) }
                             )
                         }
                     }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-            ) { }
+                }
+            }
         }
     ) { paddingValues ->
         Box(
@@ -135,9 +159,17 @@ fun CharacterListScreen(
                 }
                 is UiState.Success -> {
                     val data = state.data
-                    if (data.characters.isEmpty() && !data.isPaginating) {
+                    val currentList = if (data.selectedTab == ListTab.All) data.characters else data.favoriteCharacters
+                    val currentScrollState = if (data.selectedTab == ListTab.All) listState else favoriteListState
+
+                    if (currentList.isEmpty() && !data.isPaginating) {
+                        val emptyMessage = if (data.selectedTab == ListTab.All) {
+                            "No characters found matching your criteria"
+                        } else {
+                            "You haven't added any favorites yet"
+                        }
                         Text(
-                            text = "No characters found matching your criteria",
+                            text = emptyMessage,
                             style = MaterialTheme.typography.bodyLarge,
                             textAlign = TextAlign.Center,
                             modifier = Modifier
@@ -146,21 +178,23 @@ fun CharacterListScreen(
                         )
                     } else {
                         LazyColumn(
-                            state = listState,
+                            state = currentScrollState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(bottom = 16.dp)
                         ) {
                             items(
-                                items = data.characters,
+                                items = currentList,
                                 key = { it.id }
                             ) { character ->
                                 CharacterItem(
                                     character = character,
+                                    isFavorite = data.favoriteIds.contains(character.id),
+                                    onFavoriteToggle = { viewModel.onToggleFavorite(character) },
                                     onClick = { onCharacterClick(character.id) }
                                 )
                             }
 
-                            if (data.isPaginating) {
+                            if (data.isPaginating && data.selectedTab == ListTab.All) {
                                 item {
                                     Box(
                                         modifier = Modifier
@@ -173,7 +207,7 @@ fun CharacterListScreen(
                                 }
                             }
 
-                            if (data.paginationError != null) {
+                            if (data.paginationError != null && data.selectedTab == ListTab.All) {
                                 item {
                                     ErrorView(
                                         message = data.paginationError,

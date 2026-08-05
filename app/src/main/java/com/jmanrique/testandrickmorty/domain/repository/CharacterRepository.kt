@@ -5,6 +5,7 @@ import com.jmanrique.testandrickmorty.domain.model.CharacterFilters
 import com.jmanrique.testandrickmorty.core.architecture.Either
 import com.jmanrique.testandrickmorty.core.architecture.Failure
 import com.jmanrique.testandrickmorty.domain.model.Episode
+import kotlinx.coroutines.flow.Flow
 
 interface CharacterRepository {
     suspend fun getCharacters(
@@ -15,4 +16,10 @@ interface CharacterRepository {
     suspend fun getCharacterById(id: Int): Either<Failure, Character>
 
     suspend fun getEpisodesByIds(ids: String): Either<Failure, List<Episode>>
+
+    suspend fun toggleFavorite(character: Character)
+
+    fun getFavoriteIds(): Flow<List<Int>>
+
+    fun getFavoriteCharacters(): Flow<List<Character>>
 }

@@ -52,6 +52,33 @@ sealed class Either<out L, out R> {
 }
 
 /**
+ * Transforms the Right value using [fnR].
+ */
+inline fun <L, R, R2> Either<L, R>.map(fnR: (R) -> R2): Either<L, R2> =
+    when (this) {
+        is Either.Left -> this
+        is Either.Right -> Either.Right(fnR(b))
+    }
+
+/**
+ * Transforms the Left value using [fnL].
+ */
+inline fun <L, R, L2> Either<L, R>.mapLeft(fnL: (L) -> L2): Either<L2, R> =
+    when (this) {
+        is Either.Left -> Either.Left(fnL(a))
+        is Either.Right -> this
+    }
+
+/**
+ * Transforms the Right value using [fnR] and flattens the result.
+ */
+inline fun <L, R, R2> Either<L, R>.flatMap(fnR: (R) -> Either<L, R2>): Either<L, R2> =
+    when (this) {
+        is Either.Left -> this
+        is Either.Right -> fnR(b)
+    }
+
+/**
  * Composable of the [Either.fold] function.
  */
 inline fun <L, R> Either<L, R>.onFailure(fn: (failure: L) -> Unit): Either<L, R> =

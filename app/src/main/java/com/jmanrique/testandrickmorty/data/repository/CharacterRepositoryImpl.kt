@@ -3,6 +3,8 @@ package com.jmanrique.testandrickmorty.data.repository
 import com.google.gson.Gson
 import com.jmanrique.testandrickmorty.core.architecture.Either
 import com.jmanrique.testandrickmorty.core.architecture.Failure
+import com.jmanrique.testandrickmorty.data.local.dao.FavoriteCharacterDao
+import com.jmanrique.testandrickmorty.data.local.entity.CharacterEntity
 import com.jmanrique.testandrickmorty.data.remote.RickMortyApi
 import com.jmanrique.testandrickmorty.data.remote.dto.EpisodeDto
 import com.jmanrique.testandrickmorty.domain.model.Character
@@ -10,11 +12,15 @@ import com.jmanrique.testandrickmorty.domain.model.CharacterFilters
 import com.jmanrique.testandrickmorty.domain.model.Episode
 import com.jmanrique.testandrickmorty.domain.repository.CharacterRepository
 import com.jmanrique.testandrickmorty.mapper.toDomain
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import retrofit2.HttpException
 
 class CharacterRepositoryImpl @Inject constructor(
-    private val api: RickMortyApi
+    private val api: RickMortyApi,
+    private val favoriteDao: FavoriteCharacterDao
 ) : BaseRepository(), CharacterRepository {
 
     override suspend fun getCharacters(
@@ -61,6 +67,20 @@ class CharacterRepositoryImpl @Inject constructor(
                 }
             }
             episodeList
+        }
+    }
+
+    override suspend fun toggleFavorite(character: Character) {
+        favoriteDao.toggleFavorite(CharacterEntity.fromDomain(character))
+    }
+
+    override fun getFavoriteIds(): Flow<List<Int>> {
+        return favoriteDao.getFavoriteIds()
+    }
+
+    override fun getFavoriteCharacters(): Flow<List<Character>> {
+        return favoriteDao.getAllFavorites().map { entities ->
+            entities.map { it.toDomain() }
         }
     }
 }
