@@ -6,6 +6,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.compose.material3.Text
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.jmanrique.testandrickmorty.ui.screens.detail.CharacterDetailScreen
+import com.jmanrique.testandrickmorty.ui.screens.detail.CharacterDetailViewModel
 import com.jmanrique.testandrickmorty.ui.screens.list.CharacterListScreen
 import com.jmanrique.testandrickmorty.ui.screens.list.CharacterListViewModel
 import kotlinx.serialization.Serializable
@@ -32,7 +34,11 @@ fun NavGraph(navController: NavHostController) {
             )
         }
         composable<CharacterDetailRoute> {
-            Text(text = "Character Detail Screen")
+            val viewModel: CharacterDetailViewModel = hiltViewModel()
+            CharacterDetailScreen(
+                viewModel = viewModel,
+                onBackClick = { navController.popBackStack() }
+            )
         }
     }
 }

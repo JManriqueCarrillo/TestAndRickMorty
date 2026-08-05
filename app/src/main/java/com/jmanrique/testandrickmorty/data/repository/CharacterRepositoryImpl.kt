@@ -4,8 +4,10 @@ import com.google.gson.Gson
 import com.jmanrique.testandrickmorty.core.architecture.Either
 import com.jmanrique.testandrickmorty.core.architecture.Failure
 import com.jmanrique.testandrickmorty.data.remote.RickMortyApi
+import com.jmanrique.testandrickmorty.data.remote.dto.EpisodeDto
 import com.jmanrique.testandrickmorty.domain.model.Character
 import com.jmanrique.testandrickmorty.domain.model.CharacterFilters
+import com.jmanrique.testandrickmorty.domain.model.Episode
 import com.jmanrique.testandrickmorty.domain.repository.CharacterRepository
 import com.jmanrique.testandrickmorty.mapper.toDomain
 import javax.inject.Inject
@@ -35,6 +37,30 @@ class CharacterRepositoryImpl @Inject constructor(
             }
         } catch (e: Exception) {
             Either.Left(Failure.fromThrowable(e))
+        }
+    }
+
+    override suspend fun getCharacterById(id: Int): Either<Failure, Character> {
+        return safeApiCall {
+            api.getCharacterById(id).toDomain()
+        }
+    }
+
+    override suspend fun getEpisodesByIds(ids: String): Either<Failure, List<Episode>> {
+        return safeApiCall {
+            val episodeList = when (val response = api.getEpisodesByIds(ids)) {
+                is List<*> -> {
+                    response.map {
+                        val json = Gson().toJson(it)
+                        Gson().fromJson(json, EpisodeDto::class.java).toDomain()
+                    }
+                }
+                else -> {
+                    val json = Gson().toJson(response)
+                    listOf(Gson().fromJson(json, EpisodeDto::class.java).toDomain())
+                }
+            }
+            episodeList
         }
     }
 }
