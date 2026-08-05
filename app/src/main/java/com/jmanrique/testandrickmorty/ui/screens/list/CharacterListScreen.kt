@@ -58,7 +58,7 @@ fun CharacterListScreen(
     }
 
     LaunchedEffect(shouldLoadNextPage) {
-        if (shouldLoadNextPage && !state.endReached && !state.isPaginationLoading && !state.isLoading) {
+        if (shouldLoadNextPage && !state.pagination.endReached && state.loading == LoadingState.Idle) {
             viewModel.loadNextPage()
         }
     }
@@ -66,7 +66,7 @@ fun CharacterListScreen(
     Scaffold(
         topBar = {
             SearchBar(
-                query = state.filters.name,
+                query = state.filterUi.filters.name,
                 onQueryChange = viewModel::onSearchQueryChange,
                 onSearch = { },
                 active = false,
@@ -75,7 +75,7 @@ fun CharacterListScreen(
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (state.filters.name.isNotEmpty()) {
+                        if (state.filterUi.filters.name.isNotEmpty()) {
                             IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
                                 Icon(
                                     imageVector = Icons.Default.Clear,
@@ -87,7 +87,7 @@ fun CharacterListScreen(
                             Icon(
                                 imageVector = Icons.Default.Settings,
                                 contentDescription = "Filters",
-                                tint = if (state.filters.status != null || state.filters.gender != null) {
+                                tint = if (state.filterUi.filters.status != null || state.filterUi.filters.gender != null) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -108,7 +108,7 @@ fun CharacterListScreen(
                 .padding(paddingValues)
         ) {
             when {
-                state.isLoading && state.characters.isEmpty() -> {
+                state.loading == LoadingState.Initial && state.characters.isEmpty() -> {
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
                         items(6) {
                             CharacterItemShimmer()
@@ -122,7 +122,7 @@ fun CharacterListScreen(
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
-                state.characters.isEmpty() && !state.isLoading -> {
+                state.characters.isEmpty() && state.loading == LoadingState.Idle -> {
                     Text(
                         text = "No characters found matching your criteria",
                         style = MaterialTheme.typography.bodyLarge,
@@ -148,7 +148,7 @@ fun CharacterListScreen(
                             )
                         }
 
-                        if (state.isPaginationLoading) {
+                        if (state.loading == LoadingState.Pagination) {
                             item {
                                 CharacterItemShimmer()
                             }
@@ -169,9 +169,9 @@ fun CharacterListScreen(
         }
     }
 
-    if (state.isFilterSheetOpen) {
+    if (state.filterUi.isSheetOpen) {
         FilterBottomSheet(
-            filters = state.filters,
+            filters = state.filterUi.filters,
             onFilterChange = viewModel::onFilterChange,
             onDismiss = { viewModel.onToggleFilterSheet(false) },
             sheetState = filterSheetState

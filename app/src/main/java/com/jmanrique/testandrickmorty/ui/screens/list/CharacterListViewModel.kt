@@ -40,7 +40,7 @@ class CharacterListViewModel @Inject constructor(
             .debounce(500L)
             .distinctUntilChanged()
             .onEach { query ->
-                _state.update { it.copy(filters = it.filters.copy(name = query)) }
+                _state.update { it.copy(filterUi = it.filterUi.copy(filters = it.filterUi.filters.copy(name = query))) }
                 loadCharacters(reset = true)
             }
             .launchIn(viewModelScope)
@@ -48,48 +48,53 @@ class CharacterListViewModel @Inject constructor(
 
     fun onSearchQueryChange(query: String) {
         _searchFlow.value = query
-        _state.update { it.copy(filters = it.filters.copy(name = query)) }
+        _state.update { it.copy(filterUi = it.filterUi.copy(filters = it.filterUi.filters.copy(name = query))) }
     }
 
     fun onToggleFilterSheet(isOpen: Boolean) {
-        _state.update { it.copy(isFilterSheetOpen = isOpen) }
+        _state.update { it.copy(filterUi = it.filterUi.copy(isSheetOpen = isOpen)) }
     }
 
     fun onFilterChange(filters: CharacterFilters) {
-        _state.update { it.copy(filters = filters) }
+        _state.update { it.copy(filterUi = it.filterUi.copy(filters = filters)) }
         loadCharacters(reset = true)
     }
 
     fun loadCharacters(reset: Boolean = false) {
         viewModelScope.launch {
             loadMutex.withLock {
-                if (!reset && (_state.value.isLoading || _state.value.endReached)) return@withLock
+                if (!reset && (_state.value.loading != LoadingState.Idle || _state.value.pagination.endReached)) return@withLock
 
-                val currentPage = if (reset) 1 else _state.value.page
+                val currentPage = if (reset) 1 else _state.value.pagination.page
 
                 if (reset) {
-                    _state.update { it.copy(isLoading = true, error = null, characters = emptyList(), page = 1, endReached = false) }
+                    _state.update { it.copy(
+                        loading = LoadingState.Initial,
+                        error = null,
+                        characters = emptyList(),
+                        pagination = it.pagination.copy(page = 1, endReached = false)
+                    ) }
                 } else {
-                    _state.update { it.copy(isPaginationLoading = true, error = null) }
+                    _state.update { it.copy(loading = LoadingState.Pagination, error = null) }
                 }
                 
                 getCharactersUseCase(
                     page = currentPage,
-                    filters = _state.value.filters
+                    filters = _state.value.filterUi.filters
                 )
                     .onSuccess { characters ->
                         _state.update { it.copy(
-                            isLoading = false,
-                            isPaginationLoading = false,
+                            loading = LoadingState.Idle,
                             characters = if (reset) characters else it.characters + characters,
-                            page = if (reset) 2 else it.page + 1,
-                            endReached = characters.isEmpty()
+                            pagination = it.pagination.copy(
+                                page = if (reset) 2 else it.pagination.page + 1,
+                                endReached = characters.isEmpty()
+                            )
                         ) }
                     }
                     .onFailure { error ->
                         _state.update { it.copy(
-                            isLoading = false,
-                            isPaginationLoading = false,
+                            loading = LoadingState.Idle,
                             error = error.message ?: "An unexpected error occurred"
                         ) }
                     }
