@@ -1,5 +1,7 @@
 package com.jmanrique.testandrickmorty.data.repository
 
+import com.jmanrique.testandrickmorty.core.architecture.Either
+import com.jmanrique.testandrickmorty.core.architecture.Failure
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -7,26 +9,24 @@ abstract class BaseRepository {
 
     protected suspend fun <T> safeApiCall(
         call: suspend () -> T
-    ): Result<T> {
+    ): Either<Failure, T> {
         return try {
-            Result.success(call())
+            Either.Right(call())
         } catch (e: HttpException) {
-            when {
-                e.code() == 404 -> {
-                    @Suppress("UNCHECKED_CAST")
-                    Result.success(emptyList<Any>() as T)
+            if (e.code() == 404) {
+                // Return empty list if 404 for lists, or handle as failure
+                // In this project, 404 for characters usually means "no results"
+                @Suppress("UNCHECKED_CAST")
+                if (emptyList<Any>() is T) {
+                    Either.Right(emptyList<Any>() as T)
+                } else {
+                    Either.Left(Failure.fromThrowable(e))
                 }
-                e.code() == 429 -> {
-                    Result.failure(Exception("The server is busy. Please wait a moment and try again.", e))
-                }
-                else -> {
-                    Result.failure(e)
-                }
+            } else {
+                Either.Left(Failure.fromThrowable(e))
             }
-        } catch (e: IOException) {
-            Result.failure(Exception("Network error: Please check your connection", e))
         } catch (e: Exception) {
-            Result.failure(e)
+            Either.Left(Failure.fromThrowable(e))
         }
     }
 }
