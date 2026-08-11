@@ -11,5 +11,5 @@ class GetFavoriteIdsUseCase @Inject constructor(
     private val repository: CharacterRepository,
     @IoDispatcher dispatcher: CoroutineDispatcher
 ) : BaseObservableUseCase<List<Int>>(dispatcher) {
-    override fun build(): Flow<List<Int>> = repository.getFavoriteIds()
+    override fun execute(): Flow<List<Int>> = repository.getFavoriteIds()
 }

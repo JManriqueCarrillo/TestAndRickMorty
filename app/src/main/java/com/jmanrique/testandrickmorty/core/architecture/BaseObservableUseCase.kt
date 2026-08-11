@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.flowOn
 abstract class BaseObservableUseCase<out Type>(
     protected val coroutineDispatcher: CoroutineDispatcher
 ) {
-    abstract fun build(): Flow<Type>
+    abstract fun execute(): Flow<Type>
 
-    operator fun invoke(): Flow<Type> = build().flowOn(coroutineDispatcher)
+    operator fun invoke(): Flow<Type> = execute().flowOn(coroutineDispatcher)
 }
