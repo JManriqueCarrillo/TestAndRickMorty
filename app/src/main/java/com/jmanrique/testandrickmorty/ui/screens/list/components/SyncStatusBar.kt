@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -40,34 +41,35 @@ fun SyncStatusBar(
         val backgroundColor = if (syncError != null) {
             MaterialTheme.colorScheme.errorContainer
         } else {
-            MaterialTheme.colorScheme.tertiaryContainer
+            MaterialTheme.colorScheme.primaryContainer
         }
         
         val contentColor = if (syncError != null) {
             MaterialTheme.colorScheme.onErrorContainer
         } else {
-            MaterialTheme.colorScheme.onTertiaryContainer
+            MaterialTheme.colorScheme.onPrimaryContainer
         }
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(backgroundColor)
-                .padding(vertical = 6.dp, horizontal = 16.dp),
+                .padding(vertical = 4.dp, horizontal = 16.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isRefreshing) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(12.dp),
                     strokeWidth = 2.dp,
                     color = contentColor
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Updating data...",
+                    text = "UPDATING PORTAL DATA",
                     style = MaterialTheme.typography.labelSmall,
-                    color = contentColor
+                    color = contentColor,
+                    fontWeight = FontWeight.Black
                 )
             } else if (syncError != null) {
                 Icon(
@@ -78,9 +80,10 @@ fun SyncStatusBar(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = syncError,
+                    text = syncError.uppercase(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = contentColor
+                    color = contentColor,
+                    fontWeight = FontWeight.Black
                 )
             }
         }

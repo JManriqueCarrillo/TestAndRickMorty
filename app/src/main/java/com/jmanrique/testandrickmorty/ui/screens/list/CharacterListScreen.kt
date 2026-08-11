@@ -1,5 +1,8 @@
 package com.jmanrique.testandrickmorty.ui.screens.list
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -51,10 +54,12 @@ import com.jmanrique.testandrickmorty.ui.screens.list.components.CharacterItemSh
 import com.jmanrique.testandrickmorty.ui.screens.list.components.FilterBottomSheet
 import com.jmanrique.testandrickmorty.ui.screens.list.components.SyncStatusBar
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun CharacterListScreen(
     viewModel: CharacterListViewModel,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
     onCharacterClick: (Int) -> Unit
 ) {
     val characters by viewModel.characters.collectAsState()
@@ -123,7 +128,7 @@ fun CharacterListScreen(
                     } else {
                         Text(
                             text = "Characters",
-                            style = MaterialTheme.typography.headlineMedium.copy(
+                            style = MaterialTheme.typography.headlineSmall.copy(
                                 fontFamily = FontFamily.Serif,
                                 fontWeight = FontWeight.Bold
                             )
@@ -223,7 +228,9 @@ fun CharacterListScreen(
                                     character = character,
                                     isFavorite = favoriteIds.contains(character.id),
                                     onFavoriteToggle = { viewModel.onToggleFavorite(character) },
-                                    onClick = { onCharacterClick(character.id) }
+                                    onClick = { onCharacterClick(character.id) },
+                                    sharedTransitionScope = sharedTransitionScope,
+                                    animatedVisibilityScope = animatedVisibilityScope
                                 )
                             }
 
