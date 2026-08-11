@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -108,7 +109,8 @@ fun CharacterListScreen(
                             placeholder = { Text("Search characters...") },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .focusRequester(focusRequester),
+                                .focusRequester(focusRequester)
+                                .testTag("search_field"),
                             singleLine = true,
                             colors = TextFieldDefaults.colors(
                                 focusedContainerColor = Color.Transparent,
@@ -137,11 +139,17 @@ fun CharacterListScreen(
                 },
                 actions = {
                     if (!isSearchActive) {
-                        IconButton(onClick = { isSearchActive = true }) {
+                        IconButton(
+                            onClick = { isSearchActive = true },
+                            modifier = Modifier.testTag("search_button")
+                        ) {
                             Icon(Icons.Default.Search, contentDescription = "Search")
                         }
                     }
-                    IconButton(onClick = { viewModel.onToggleFilterSheet(true) }) {
+                    IconButton(
+                        onClick = { viewModel.onToggleFilterSheet(true) },
+                        modifier = Modifier.testTag("filter_button")
+                    ) {
                         Icon(
                             imageVector = Icons.Default.Settings,
                             contentDescription = "Filters",
@@ -217,7 +225,9 @@ fun CharacterListScreen(
                     } else {
                         LazyColumn(
                             state = currentScrollState,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("character_list"),
                             contentPadding = PaddingValues(bottom = 16.dp)
                         ) {
                             items(
