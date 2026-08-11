@@ -17,6 +17,8 @@ interface CharacterRepository {
 
     suspend fun getEpisodesByIds(ids: String): Either<Failure, List<Episode>>
 
+    fun observeCharacters(filters: CharacterFilters): Flow<List<Character>>
+
     suspend fun toggleFavorite(character: Character)
 
     fun getFavoriteIds(): Flow<List<Int>>

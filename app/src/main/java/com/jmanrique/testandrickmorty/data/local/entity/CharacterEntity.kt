@@ -4,7 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.jmanrique.testandrickmorty.domain.model.Character
 
-@Entity(tableName = "favorite_characters")
+@Entity(tableName = "characters")
 data class CharacterEntity(
     @PrimaryKey val id: Int,
     val name: String,
@@ -15,7 +15,9 @@ data class CharacterEntity(
     val originName: String,
     val locationName: String,
     val imageUrl: String,
-    val episodes: String
+    val episodes: String,
+    val isFavorite: Boolean = false,
+    val page: Int = 1
 ) {
     fun toDomain(): Character = Character(
         id = id,
@@ -31,7 +33,7 @@ data class CharacterEntity(
     )
 
     companion object {
-        fun fromDomain(character: Character): CharacterEntity = CharacterEntity(
+        fun fromDomain(character: Character, isFavorite: Boolean = false, page: Int = 1): CharacterEntity = CharacterEntity(
             id = character.id,
             name = character.name,
             status = character.status,
@@ -41,7 +43,9 @@ data class CharacterEntity(
             originName = character.originName,
             locationName = character.locationName,
             imageUrl = character.imageUrl,
-            episodes = character.episodes.joinToString(",")
+            episodes = character.episodes.joinToString(","),
+            isFavorite = isFavorite,
+            page = page
         )
     }
 }

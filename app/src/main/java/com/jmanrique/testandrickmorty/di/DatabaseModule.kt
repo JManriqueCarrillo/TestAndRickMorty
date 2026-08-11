@@ -3,7 +3,8 @@ package com.jmanrique.testandrickmorty.di
 import android.content.Context
 import androidx.room.Room
 import com.jmanrique.testandrickmorty.data.local.CharacterDatabase
-import com.jmanrique.testandrickmorty.data.local.dao.FavoriteCharacterDao
+import com.jmanrique.testandrickmorty.data.local.dao.EpisodeDao
+import com.jmanrique.testandrickmorty.data.local.dao.CharacterDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -22,11 +23,18 @@ object DatabaseModule {
             context,
             CharacterDatabase::class.java,
             "character_database"
-        ).build()
+        )
+        .fallbackToDestructiveMigration()
+        .build()
     }
 
     @Provides
-    fun provideFavoriteCharacterDao(database: CharacterDatabase): FavoriteCharacterDao {
-        return database.favoriteCharacterDao()
+    fun provideCharacterDao(database: CharacterDatabase): CharacterDao {
+        return database.characterDao()
+    }
+
+    @Provides
+    fun provideEpisodeDao(database: CharacterDatabase): EpisodeDao {
+        return database.episodeDao()
     }
 }
